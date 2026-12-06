@@ -3,9 +3,9 @@ import { readFile, rm, writeFile } from 'fs/promises'
 import { configJson } from '../file-models/mempool-config.json'
 
 export const v_3_4_4 = VersionInfo.of({
-  version: '#mpg:3.4:11',
+  version: '#mpg:3.4:12',
   releaseNotes: {
-    en_US: 'Better spam detection'
+    en_US: 'Use xbt.live for fiat price.'
   },
   migrations: {
     up: async ({ effects }) => {
