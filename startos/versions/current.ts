@@ -3,9 +3,9 @@ import { readFile, rm, writeFile } from 'fs/promises'
 import { configJson } from '../file-models/mempool-config.json'
 
 export const v_3_4_4 = VersionInfo.of({
-  version: '#mpg:3.4:13',
+  version: '#mpg:3.4:14',
   releaseNotes: {
-    en_US: 'Mempool can now display a sunburst of all current miners.'
+    en_US: 'Security update for nodejs (CVE-2026-143945)'
   },
   migrations: {
     up: async ({ effects }) => {
