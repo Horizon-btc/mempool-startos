@@ -67,18 +67,18 @@ StartOS-specific files:
 
 ## Installation and First-Run Flow
 
-1. Ensure Bitcoin Core is installed. Mempool creates a critical task on Bitcoin Core requiring `txindex=true` and pruning to be disabled; the task re-appears any time those conditions stop being met
+1. Ensure Bitcoin Knots is installed. Mempool creates a critical task when Knots needs transaction indexing enabled or pruning disabled.
 2. Install Mempool from the StartOS marketplace
 3. On install, StartOS creates a **critical task** to select an Electrum indexer for address lookups
-4. Mempool will not start until Bitcoin Core (and the selected indexer, and the Lightning backend if configured) report healthy via their StartOS health checks — see [Health Checks](#health-checks)
+4. Mempool starts once Bitcoin Knots, the selected indexer, and any configured Lightning backend pass their [health checks](#health-checks).
 5. Optionally run "Enable Lightning" for Lightning network data
 6. Optionally run "Indexing and Performance" to change the performance profile, toggle statistics, or opt in to block-summary, goggles, audit, and/or CPFP indexing
 
 On first install, StartOS auto-generates a 22-character MariaDB password and writes it to `mempool-config.json`. The database is localhost-only.
 
-**Install alert:** Previous block fee estimates will show as zero until the service catches up. Lookups may be slow while warming up.
+The marketplace description explains the first-run warm-up. Previous block fee estimates show zero until the service catches up, and lookups may be slow.
 
-**Update alert:** Mempool reindexes after updates, which can take up to an hour.
+Before downloading an update, StartOS warns that reindexing can take up to an hour.
 
 ## Configuration Management
 
@@ -88,8 +88,8 @@ Mempool is configured via `mempool-config.json`, managed by StartOS.
 
 | Setting                           | Value                                | Purpose                                                   |
 | --------------------------------- | ------------------------------------ | --------------------------------------------------------- |
-| `CORE_RPC.HOST`                   | `bitcoind.startos`                   | Bitcoin Core connection                                   |
-| `CORE_RPC.PORT`                   | `8332`                               | Bitcoin Core RPC port                                     |
+| `CORE_RPC.HOST`                   | `bitcoind.startos`                   | Bitcoin Knots connection                                  |
+| `CORE_RPC.PORT`                   | `8332`                               | Bitcoin Knots RPC port                                    |
 | `CORE_RPC.COOKIE`                 | `true`                               | Cookie authentication                                     |
 | `CORE_RPC.COOKIE_PATH`            | `/mnt/bitcoind/.cookie`              | Cookie file path                                          |
 | `DATABASE.HOST` / `.PORT`         | `127.0.0.1` / `3306`                 | Localhost-only MariaDB sidecar                            |
@@ -120,12 +120,12 @@ Mempool is configured via `mempool-config.json`, managed by StartOS.
 | `MEMPOOL.AUDIT`                            | Indexing and Performance | Default off; requires `BLOCKS_SUMMARIES_INDEXING`             |
 | `MEMPOOL.CPFP_INDEXING`                    | Indexing and Performance | Default off                                                   |
 
-### Bitcoin Core Requirements
+### Bitcoin Knots Requirements
 
-Mempool creates a **critical task** on the Bitcoin Core dependency that requires:
+Mempool creates a **critical task** on the Bitcoin Knots dependency that requires:
 
 - `txindex=true` — Transaction indexing must be enabled
-- `prune` must be unset — pruning must be disabled
+- `prune=0` — pruning must be disabled
 
 The task re-appears whenever those conditions stop being met.
 
@@ -190,16 +190,16 @@ Sets `MEMPOOL.POLL_RATE_MS`, `MEMPOOL.MEMPOOL_BLOCKS_AMOUNT`, `STATISTICS.ENABLE
 
 **Indexing.** All four indexing toggles are off by default, matching upstream. Enabling any of them triggers a historical backfill on the next service restart, which can take several hours and consume significant disk space.
 
-- **RAM requirement:** The action rejects any submission with at least one indexing toggle on when the host has less than ~16 GB of total RAM (threshold: 15 GiB). Backend indexing competes with Bitcoin Core's dbcache, the selected Electrum indexer, and any Lightning node, so enabling it on a low-memory device is likely to OOM one of the services in the stack.
-- **Heap behavior:** When any indexing toggle is on, the backend's V8 heap is raised on the next restart so indexing has room to work. The formula subtracts a 6 GB reserve for the co-resident stack (Bitcoin Core, the selected indexer, any Lightning node, StartOS) and then takes 1/4 of the remainder, clamped 4–8 GB. A 16 GB box gets a 4 GB heap; a 32 GB box gets ~6.5 GB; ≥40 GB gets the 8 GB max.
+- **RAM requirement:** The action rejects any submission with at least one indexing toggle on when the host has less than ~16 GB of total RAM (threshold: 15 GiB). Backend indexing competes with the Bitcoin Knots database cache, the selected Electrum indexer, and any Lightning node, so enabling it on a low-memory device is likely to OOM one of the services in the stack.
+- **Heap behavior:** When any indexing toggle is on, the backend's V8 heap is raised on the next restart so indexing has room to work. The formula subtracts a 6 GB reserve for the co-resident stack (Bitcoin Knots, the selected indexer, any Lightning node, StartOS) and then takes 1/4 of the remainder, clamped 4–8 GB. A 16 GB box gets a 4 GB heap; a 32 GB box gets ~6.5 GB; ≥40 GB gets the 8 GB max.
 
 ## Backups and Restore
 
-**Database:** Uses `mysqldump`/`mysql` for MariaDB instead of raw volume rsync. The dump is written directly to the backup target.
+The SDK runs `mariadb-dump` for the Mempool database, compresses the SQL in the backup container, and copies `mempool.sql.gz` to the backup target.
 
 **Volumes backed up:**
 
-- `db` — MariaDB data (via mysqldump)
+- `db` — MariaDB data (via SQL dump)
 - `cache` — Mempool cache
 - `config` — Configuration
 
@@ -207,7 +207,7 @@ Sets `MEMPOOL.POLL_RATE_MS`, `MEMPOOL.MEMPOOL_BLOCKS_AMOUNT`, `STATISTICS.ENABLE
 
 - `main` volume
 
-**Restore behavior:** All historical data is restored. The database is rebuilt from the dump via `mysql` import. May need time to re-sync recent blocks.
+**Restore behavior:** All historical data is restored. The database is rebuilt from the dump via `mariadb` import. May need time to re-sync recent blocks.
 
 ## Health Checks
 
@@ -221,17 +221,17 @@ Sync status is no longer checked internally. Mempool gates on its dependencies' 
 
 ## Dependencies
 
-| Dependency     | Required | Version Range     | Health Gate                  | Mounted Volume (Dep Volume → Mount Point) | Purpose                                      |
-| -------------- | -------- | ----------------- | ---------------------------- | ----------------------------------------- | -------------------------------------------- |
-| Bitcoin Core   | Yes      | `>=28.3:7`        | `bitcoind`, `sync-progress`  | `main` → `/mnt/bitcoind`                  | Blockchain data via RPC                      |
-| Fulcrum        | Optional | `>=2.1.0:7`       | `primary`, `sync-progress`   | None                                      | Address lookups (recommended indexer)        |
-| Electrs        | Optional | `>=0.11.1:1`      | `electrs`, `sync`            | None                                      | Address lookups (alternate indexer)          |
-| LND            | Optional | `>=0.20.1-beta:1` | `lnd`, `sync-progress`       | `main` → `/mnt/lnd` (read-only)           | Lightning Network data (REST API + macaroon) |
-| Core Lightning | Optional | `>=25.12.1:4`     | `lightningd`, `check-synced` | `main/bitcoin` → `/mnt/cln` (read-only)   | Lightning Network data (Unix socket)         |
+| Dependency     | Required | Version Range       | Health Gate                  | Mounted Volume (Dep Volume → Mount Point) | Purpose                                      |
+| -------------- | -------- | ------------------- | ---------------------------- | ----------------------------------------- | -------------------------------------------- |
+| Bitcoin Knots  | Yes      | `>=#knots:29.4.1:7` | `bitcoind`, `sync-progress`  | `main` → `/mnt/bitcoind`                  | Blockchain data via RPC                      |
+| Fulcrum        | Optional | `>=#blake:2.1.2:0`  | `primary`, `sync-progress`   | None                                      | Address lookups (recommended indexer)        |
+| Electrs        | Optional | `>=0.11.1:3`        | `electrs`, `sync`            | None                                      | Address lookups (alternate indexer)          |
+| LND            | Optional | `>=0.20.1-beta:2`   | `lnd`, `sync-progress`       | `main` → `/mnt/lnd` (read-only)           | Lightning Network data (REST API + macaroon) |
+| Core Lightning | Optional | `>=25.12.1:8`       | `lightningd`, `check-synced` | `main/bitcoin` → `/mnt/cln` (read-only)   | Lightning Network data (Unix socket)         |
 
 Only one indexer (Electrs or Fulcrum) can be active at a time. Only one Lightning node (LND or CLN) can be active at a time. Optional dependencies are only registered when selected by the corresponding action.
 
-Bitcoin Core's `.cookie` file at `/mnt/bitcoind/.cookie` is used for RPC authentication.
+Mempool reads the Bitcoin Knots RPC cookie at `/mnt/bitcoind/.cookie`.
 
 ## Limitations and Differences
 
@@ -284,20 +284,20 @@ ports:
 dependencies:
   bitcoind:
     required: true
-    version_range: '>=28.3:7'
+    version_range: '>=#knots:29.4.1:7'
     required_config: { txindex: true, prune: 0 }
   fulcrum:
     required: false
-    version_range: '>=2.1.0:7'
+    version_range: '>=#blake:2.1.2:0'
   electrs:
     required: false
-    version_range: '>=0.11.1:1'
+    version_range: '>=0.11.1:3'
   lnd:
     required: false
-    version_range: '>=0.20.1-beta:1'
+    version_range: '>=0.20.1-beta:2'
   c-lightning:
     required: false
-    version_range: '>=25.12.1:4'
+    version_range: '>=25.12.1:8'
 startos_managed_env_vars:
   mariadb:
     - MARIADB_RANDOM_ROOT_PASSWORD
@@ -322,5 +322,5 @@ dependency_health_gates:
   - electrs: [electrs, sync] # when selected indexer
   - lnd: [lnd, sync-progress] # when Lightning=lnd
   - c-lightning: [lightningd, check-synced] # when Lightning=cln
-backup_strategy: mysqldump (db) + volume rsync (cache, config)
+backup_strategy: compressed MariaDB dump (db) + volume rsync (cache, config)
 ```

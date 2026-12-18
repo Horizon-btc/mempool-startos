@@ -13,13 +13,13 @@
 
 ## Getting set up
 
-Mempool needs Bitcoin Core, an Electrum-style indexer, and (optionally) a Lightning node to be useful. Install dependencies before or alongside Mempool.
+Mempool needs Bitcoin Knots, an Electrum-style indexer, and (optionally) a Lightning node to be useful. Install dependencies before or alongside Mempool.
 
-1. Install **Bitcoin Core** if you don't have it. Mempool posts a critical task on Bitcoin Core requiring `txindex` enabled and pruning disabled, with an autoconfig action attached — accept it. The task re-appears any time those conditions stop being met.
-2. Install **Fulcrum** (recommended) or **Electrs**.
+1. Install **Bitcoin Knots** if you don't have it. Mempool posts a critical task on Bitcoin Knots requiring `txindex` enabled and pruning disabled, with an autoconfig action attached — accept it. The task re-appears any time those conditions stop being met.
+2. Install the **Blake** flavor of **Fulcrum** (recommended) or install **Electrs**.
 3. After installing Mempool, run the **Select Indexer** task that appears for Mempool and pick **Fulcrum** or **Electrs**.
 4. Optionally install **LND** or **Core Lightning**, then run **Enable Lightning** and pick the backend you want feeding the Lightning tab.
-5. Start Mempool. It will wait until Bitcoin Core, the selected indexer, and (if enabled) the Lightning backend are healthy and synced.
+5. Start Mempool. It will wait until Bitcoin Knots, the selected indexer, and (if enabled) the Lightning backend are healthy and synced.
 
 ## Using Mempool
 

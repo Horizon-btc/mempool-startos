@@ -1,7 +1,7 @@
 import { totalmem } from 'os'
-import { manifest as bitcoinManifest } from 'bitcoin-core-startos/startos/manifest'
-import { manifest as clnManifest } from 'cln-startos/startos/manifest'
-import { manifest as lndManifest } from 'lnd-startos/startos/manifest'
+import type { manifest as bitcoinManifest } from 'knots-startos/startos/manifest'
+import type { manifest as clnManifest } from 'cln-startos/startos/manifest'
+import type { manifest as lndManifest } from 'lnd-startos/startos/manifest'
 import { configJson } from './file-models/mempool-config.json'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
@@ -46,13 +46,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   let backendMounts = sdk.Mounts.of()
     .mountVolume({
-      volumeId: 'cache',
+      volume: sdk.volumes.cache,
       subpath: null,
       mountpoint: '/backend/cache',
       readonly: false,
     })
     .mountVolume({
-      volumeId: 'config',
+      volume: sdk.volumes.config,
       subpath: 'mempool-config.json',
       mountpoint: '/backend/mempool-config.json',
       readonly: true,
@@ -75,7 +75,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
           subpath: null,
           mountpoint: lndMountpoint,
           readonly: true,
-          type: 'directory',
         })
         break
       case 'cln':
@@ -85,7 +84,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
           subpath: 'bitcoin',
           mountpoint: clnMountpoint,
           readonly: true,
-          type: 'directory',
         })
         break
       default:
@@ -115,7 +113,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     effects,
     { imageId: 'mariadb' },
     sdk.Mounts.of().mountVolume({
-      volumeId: 'db',
+      volume: sdk.volumes.db,
       subpath: null,
       mountpoint: '/var/lib/mysql',
       readonly: false,
@@ -150,7 +148,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
           if (res.exitCode !== 0) {
             return {
-              result: 'loading',
+              result: 'starting',
               message: null,
             }
           }
